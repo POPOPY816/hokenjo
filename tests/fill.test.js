@@ -29,6 +29,13 @@ test("名簿なし・図面ありのページ構成", async () => {
   assert.equal(await pageCount(await build(data, images)), 7);
 });
 
+test("調理場の図は1か所1ページでブース図の後に入る", async () => {
+  const data = { ...sample(), include_meibo: false };
+  const images = { booths: [{ label: "1", png: PNG }], kitchens: [{ label: "公民館 調理室", png: PNG }, { label: "加工所", png: PNG }] };
+  // 届1 + 出店者2 + ブース図1 + 調理場2 + 確認事項1
+  assert.equal(await pageCount(await build(data, images)), 7);
+});
+
 test("出店者が7件以上なら届のページを増やす", async () => {
   const s = sample();
   const data = { ...s, include_meibo: false, shops: Array.from({ length: 9 }, (_, i) => ({ ...s.shops[0], name: `出店者${i + 1}` })) };

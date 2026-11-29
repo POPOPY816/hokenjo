@@ -35,6 +35,22 @@ const BOOTH_PALETTE = [
   { type: "text", label: "メモ", w: 120, h: 30, fill: "none", noBorder: true },
 ];
 
+// 調理場（下処理施設）の図の部品。同じ種類で名前だけ違うもの（コンロと回転釜）もある
+const KITCHEN_PALETTE = [
+  { type: "area", label: "部屋・建物の範囲", w: 600, h: 400, fill: "none", dashed: true, back: true },
+  { type: "worktable", label: "調理台・作業台", w: 140, h: 60, fill: "#fff3c4" },
+  { type: "heat", label: "コンロ", w: 80, h: 60, fill: "#ffcdd2" },
+  { type: "heat", label: "回転釜", w: 80, h: 80, fill: "#ffcdd2" },
+  { type: "sink", label: "洗い場・シンク", w: 120, h: 60, fill: "#dbeafe" },
+  { type: "handwash", label: "手洗い（液体石けん）", w: 120, h: 50, fill: "#d6f5e3" },
+  { type: "cooler", label: "冷蔵庫・冷凍庫", w: 80, h: 70, fill: "#bbdefb" },
+  { type: "storage", label: "収納棚・食器棚", w: 120, h: 40, fill: "#efebe9" },
+  { type: "entrance", label: "出入口", w: 70, h: 30, fill: "#dbeafe", bold: true },
+  { type: "block", label: "その他の設備", w: 100, h: 50, fill: "#eceee9" },
+  { type: "toilet", label: "トイレ", w: 60, h: 60, fill: "#e0f7fa" },
+  { type: "text", label: "メモ", w: 120, h: 30, fill: "none", noBorder: true },
+];
+
 // ブースの「標準レイアウト」（記入例を参考にした配置）
 const BOOTH_STANDARD = [
   ["tent", 40, 30, 520, 370],
@@ -80,7 +96,7 @@ class MapEditor {
       b.type = "button";
       b.className = "chip";
       b.innerHTML = `<span class="swatch" style="background:${p.fill === "none" ? "transparent" : p.fill};${p.dashed ? "border-style:dashed" : ""}"></span>${p.label}`;
-      b.addEventListener("click", () => this.add(p.type));
+      b.addEventListener("click", () => this.add(p.type, { label: p.label }));
       bar.appendChild(b);
     }
     this.root.appendChild(bar);
@@ -309,4 +325,5 @@ function escapeXml(s) {
 window.MapEditor = MapEditor;
 window.VENUE_PALETTE = VENUE_PALETTE;
 window.BOOTH_PALETTE = BOOTH_PALETTE;
+window.KITCHEN_PALETTE = KITCHEN_PALETTE;
 window.BOOTH_STANDARD = BOOTH_STANDARD;

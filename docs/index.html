@@ -125,6 +125,17 @@
         <button type="button" id="btn-booth-copy" class="ghost small">別の出店者の図をコピー</button>
       </div>
       <div id="booth-editor"></div>
+
+      <h3>調理場（下処理施設）の図</h3>
+      <p class="note">当日に下処理をする施設（加工所・公民館の調理室など）の配置図です。何か所でも追加でき、PDFではブース図の後に1か所1ページで入ります。</p>
+      <div class="row-actions booth-select">
+        <label id="kitchen-select-wrap">調理場<select id="kitchen-select"></select></label>
+        <button type="button" id="btn-kitchen-add" class="primary small">＋ 調理場を追加</button>
+        <button type="button" id="btn-kitchen-rename" class="ghost small">名前を変える</button>
+        <button type="button" id="btn-kitchen-del" class="danger small">この調理場を削除</button>
+      </div>
+      <p class="note" id="kitchen-empty">まだありません。「＋ 調理場を追加」で作るか、去年の加工所の図（Excel・スライド）をインポートしてください。</p>
+      <div id="kitchen-editor"></div>
     </section>
 
     <section class="card" id="output" data-section>

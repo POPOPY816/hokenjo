@@ -29,7 +29,7 @@ function blankState() {
     event: { name: "", place: "", start_date: "", end_date: "", time: "", water: "tap", handwash: "tank", has_flyer: false },
     checks: Object.fromEntries(rules.CHECK_ITEMS.map((c) => [c.key, true])),
     shops: [blankShop()],
-    maps: { venue: [], booths: {} },
+    maps: { venue: [], booths: {}, kitchens: [] },
   };
 }
 
@@ -49,7 +49,8 @@ function normalize(s) {
   const out = { ...base, ...s };
   out.organizer = { ...base.organizer, ...(s.organizer || {}) };
   out.event = { ...base.event, ...(s.event || {}) };
-  out.maps = { venue: [], booths: {}, ...(s.maps || {}) };
+  out.maps = { venue: [], booths: {}, kitchens: [], ...(s.maps || {}) };
+  out.maps.kitchens = (out.maps.kitchens || []).map((k, i) => ({ id: k.id || uid(), name: k.name || `調理場${i + 1}`, items: k.items || [] }));
   out.shops = (s.shops || []).map((sh) => ({ ...blankShop(), ...sh, id: sh.id || uid() }));
   out.checks = s.checks || {};
   for (const it of checkItems) if (!(it.key in out.checks)) out.checks[it.key] = true;
@@ -391,8 +392,77 @@ function placeBooths() {
   changed();
 }
 
+// ---------------------------------------------------------------- 調理場（下処理施設）の図
+
+let kitchenEditor;
+let kitchenId = null;
+const curKitchen = () => state.maps.kitchens.find((k) => k.id === kitchenId) || null;
+
+function initKitchens() {
+  kitchenEditor = new MapEditor($("#kitchen-editor"), {
+    palette: KITCHEN_PALETTE, width: 720, height: 480,
+    onChange: () => {
+      const k = curKitchen();
+      if (!k) return;
+      k.items = kitchenEditor.getItems();
+      // 一覧の「（未作成）」の表示だけ更新する（図は描き直さない）
+      const opt = [...$("#kitchen-select").options].find((o) => o.value === k.id);
+      if (opt) opt.textContent = `${state.maps.kitchens.indexOf(k) + 1}. ${k.name}${k.items.length ? "" : "（未作成）"}`;
+      changed();
+    },
+  });
+  $("#kitchen-select").addEventListener("change", (e) => { kitchenId = e.target.value; refreshKitchens(); });
+  $("#btn-kitchen-add").addEventListener("click", async () => {
+    // 出店者の「下処理施設」に書いた名前で、まだ図のないものを候補にする
+    const used = new Set(state.maps.kitchens.map((k) => k.name));
+    const guess = state.shops.map((s) => (s.prep_facility || "").trim()).find((n) => n && !used.has(n))
+      || `調理場${state.maps.kitchens.length + 1}`;
+    const name = await UI.prompt("調理場（下処理施設）の名前", guess, { title: "調理場を追加", placeholder: "例：本町公民館 調理室" });
+    if (name === null) return;
+    const k = { id: uid(), name: name.trim() || guess, items: [] };
+    state.maps.kitchens.push(k);
+    kitchenId = k.id;
+    refreshKitchens();
+    changed();
+  });
+  $("#btn-kitchen-rename").addEventListener("click", async () => {
+    const k = curKitchen();
+    if (!k) return;
+    const name = await UI.prompt("調理場（下処理施設）の名前", k.name, { title: "名前を変える" });
+    if (name === null || !name.trim()) return;
+    k.name = name.trim();
+    refreshKitchens();
+    changed();
+  });
+  $("#btn-kitchen-del").addEventListener("click", async () => {
+    const k = curKitchen();
+    if (!k) return;
+    if (!(await UI.confirm(`「${k.name}」の図を削除しますか？`, { ok: "削除する", danger: true }))) return;
+    state.maps.kitchens = state.maps.kitchens.filter((x) => x !== k);
+    kitchenId = null;
+    refreshKitchens();
+    changed();
+  });
+  refreshKitchens();
+}
+
+function refreshKitchens() {
+  if (!kitchenEditor) return;
+  const list = state.maps.kitchens;
+  if (!list.some((k) => k.id === kitchenId)) kitchenId = list[0]?.id || null;
+  const sel = $("#kitchen-select");
+  sel.innerHTML = "";
+  list.forEach((k, i) => sel.add(new Option(`${i + 1}. ${k.name}${k.items.length ? "" : "（未作成）"}`, k.id)));
+  sel.value = kitchenId || "";
+  const has = !!kitchenId;
+  $("#kitchen-empty").hidden = has;
+  $("#kitchen-editor").hidden = !has;
+  for (const id of ["#kitchen-select-wrap", "#btn-kitchen-rename", "#btn-kitchen-del"]) $(id).hidden = !has;
+  kitchenEditor.setItems(has ? curKitchen().items : []);
+}
+
 async function mapImages() {
-  const images = { venue: null, booths: [] };
+  const images = { venue: null, booths: [], kitchens: [] };
   if (venueEditor.hasContent()) images.venue = await venueEditor.toPNG(2);
   const holder = document.createElement("div");
   holder.style.cssText = "position:absolute;left:-9999px;width:600px";
@@ -404,6 +474,12 @@ async function mapImages() {
       const ed = new MapEditor(holder, { palette: BOOTH_PALETTE, width: 600, height: 480 });
       ed.setItems(items);
       images.booths.push({ label: `${shopLabel(s, i)}（${s.name || ""}）`, png: await ed.toPNG(2) });
+    }
+    for (const k of state.maps.kitchens) {
+      if (!k.items.length) continue;
+      const ed = new MapEditor(holder, { palette: KITCHEN_PALETTE, width: 720, height: 480 });
+      ed.setItems(k.items);
+      images.kitchens.push({ label: k.name, png: await ed.toPNG(2) });
     }
   } finally { holder.remove(); }
   return images;
@@ -450,7 +526,7 @@ function renderWarnings(list) {
 function renderDocList() {
   const docs = [
     "臨時食品調理販売届（出店者は2件ずつ1ページ）",
-    "② 催事全体の平面図・各ブースレイアウト図（作成した場合）",
+    "② 催事全体の平面図・各ブースレイアウト図・調理場（下処理施設）の図（作成した場合）",
     "④ 臨時食品調理販売届における確認事項",
   ];
   if (state.include_meibo) docs.push("⑤ 調理従事者名簿及び調理方法");
@@ -598,7 +674,7 @@ async function importFiles(fileList) {
   // まとめる：保存データ／PDFがあればそれを土台に、Word の内容を上から重ねる
   const onlySheets = !full && !parts.length;
   let data = onlySheets ? JSON.parse(JSON.stringify(state)) : normalize(full || blankState());
-  if (!full && parts.length) data.maps = { venue: [], booths: {} };
+  if (!full && parts.length) data.maps = { venue: [], booths: {}, kitchens: [] };
   for (const kind of ["todoke", "kakunin", "meibo"])
     for (const p of parts.filter((x) => x.kind === kind)) data = importer.merge(data, p.data);
   data = normalize(data);
@@ -609,9 +685,11 @@ async function importFiles(fileList) {
     try {
       const r = await importer.fromXlsx(await readBytes(f), JSZip, { shops: data.shops });
       if (!r.items.length) { skipped.push(`${f.name}：図の中に文字が見つかりませんでした`); continue; }
-      const looksVenue = /配置|会場|平面|全体/.test(f.name + r.title);
+      const looksKitchen = /加工所|調理|下処理|集会所|公民館|厨房/.test(f.name + r.title);
+      const looksVenue = !looksKitchen && /配置|会場|平面|全体/.test(f.name + r.title);
       const choices = [
         { label: "会場全体の平面図にする", value: "venue", className: looksVenue ? "primary" : "" },
+        { label: "調理場（下処理施設）の図として追加", value: "kitchen", className: looksKitchen ? "primary" : "" },
         ...data.shops.slice(0, 8).map((s, i) => ({ label: `${shopLabel(s, i)} のブース図にする`, value: s.id })),
         { label: "取り込まない", value: "skip", className: "ghost" },
       ];
@@ -620,6 +698,10 @@ async function importFiles(fileList) {
       if (where === "venue") {
         data.maps.venue = importer.fitItems(r.items, 960, 640, data.shops);
         done.push(`${f.name}（会場の平面図・部品${r.items.length}個）`);
+      } else if (where === "kitchen") {
+        const name = r.title || f.name.replace(/\.[^.]+$/, "");
+        data.maps.kitchens.push({ id: uid(), name, items: importer.fitItems(r.items, 720, 480, []) });
+        done.push(`${f.name}（調理場「${name}」・部品${r.items.length}個）`);
       } else {
         data.maps.booths[where] = importer.fitItems(r.items, 600, 480, []);
         done.push(`${f.name}（ブース図・部品${r.items.length}個）`);
@@ -637,9 +719,11 @@ async function importFiles(fileList) {
       if (!usable.length) { skipped.push(`${f.name}：スライドの中に図形が見つかりませんでした`); continue; }
       for (const sl of usable) {
         const name = `「${f.name}」の${sl.n}枚目${sl.title ? `（${sl.title}）` : ""}`;
-        const looksVenue = /配置|会場|平面|全体/.test(sl.title);
+        const looksKitchen = /加工所|調理|下処理|集会所|公民館|厨房/.test(sl.title);
+        const looksVenue = !looksKitchen && /配置|会場|平面|全体/.test(sl.title);
         const choices = [
           { label: "会場全体の平面図にする", value: "venue", className: looksVenue ? "primary" : "" },
+          { label: "調理場（下処理施設）の図として追加", value: "kitchen", className: looksKitchen ? "primary" : "" },
           ...(sl.booths.length >= 2 ? [{ label: `出店者ごとのブース図に分ける（${sl.booths.map((b) => b.head.label).join("・")}）`, value: "split", className: "primary" }] : []),
           ...data.shops.slice(0, 8).map((s, i) => ({ label: `${shopLabel(s, i)} のブース図にする`, value: s.id })),
           { label: "取り込まない", value: "skip", className: "ghost" },
@@ -650,6 +734,10 @@ async function importFiles(fileList) {
         if (where === "venue") {
           data.maps.venue = importer.fitItems(sl.items, 960, 640, data.shops);
           done.push(`${f.name} ${sl.n}枚目（会場の平面図・部品${sl.items.length}個）`);
+        } else if (where === "kitchen") {
+          const kname = sl.title || `${f.name.replace(/\.[^.]+$/, "")} ${sl.n}枚目`;
+          data.maps.kitchens.push({ id: uid(), name: kname, items: importer.fitItems(sl.items, 720, 480, []) });
+          done.push(`${f.name} ${sl.n}枚目（調理場「${kname}」・部品${sl.items.length}個）`);
         } else if (where === "split") {
           const names = [];
           for (const b of sl.booths) {
@@ -718,6 +806,7 @@ function renderAll() {
   renderChecks();
   renderDocList();
   if (venueEditor) venueEditor.setItems(state.maps.venue);
+  refreshKitchens();
   refreshBoothSelect();
   $("#sample-banner").hidden = !state.sample;
 }
@@ -749,6 +838,7 @@ async function init() {
 
   bindStatic();
   initMaps();
+  initKitchens();
   renderAll();
 
   $("#btn-add-shop").addEventListener("click", () => {

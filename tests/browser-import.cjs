@@ -61,6 +61,20 @@ fs.mkdirSync(OUT, { recursive: true });
   const boothLabels = await page.$$eval("#booth-editor .item text", (els) => els.map((e) => e.textContent));
   if (!boothLabels.some((t) => t.includes("コンロ"))) errors.push("串焼きのブース図にコンロがない: " + boothLabels);
 
+  // 去年の加工所の図（Excel）→ 調理場として追加（表題に「加工所」があるので調理場がおすすめ表示）
+  const kitchensBefore = await page.$$eval("#kitchen-select option", (o) => o.length);
+  await page.setInputFiles("#file-input", FIX("kakojo.xlsx"));
+  const rec = await page.getAttribute('.ui-dialog button[value="kitchen"]', "class");
+  if (!/primary/.test(rec || "")) errors.push("加工所の図で調理場がおすすめになっていない");
+  await page.click('.ui-dialog button[value="kitchen"]');
+  await page.waitForSelector(".ui-dialog h2:text('読み込みました')");
+  await page.click('.ui-dialog button[value="ok"]');
+  const kitchenOpts = await page.$$eval("#kitchen-select option", (o) => o.map((x) => x.textContent));
+  if (kitchenOpts.length !== kitchensBefore + 1 || !kitchenOpts.some((t) => t.includes("みどり加工所")))
+    errors.push("調理場が追加されていない: " + kitchenOpts);
+  const kitchenLabels = await page.$$eval("#kitchen-editor .item text", (els) => els.map((e) => e.textContent));
+  if (!kitchenLabels.some((t) => t.includes("回転釜"))) errors.push("調理場の図に回転釜がない");
+
   await page.locator("#maps").scrollIntoViewIfNeeded();
   await page.screenshot({ path: path.join(OUT, "import-maps.png") });
 

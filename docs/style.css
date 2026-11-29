@@ -208,6 +208,7 @@ a.warning:hover { filter: brightness(.97); }
 .map-hint { font-size: .85rem; color: var(--muted); margin-right: 8px; }
 .map-canvas { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--paper); touch-action: none; }
 #booth-editor .map-canvas { max-width: 680px; }
+#kitchen-editor .map-canvas { max-width: 760px; }
 .map-canvas svg { display: block; width: 100%; height: auto; user-select: none; outline: none; }
 .map-canvas .item { cursor: move; }
 .map-canvas .handle { cursor: nwse-resize; }

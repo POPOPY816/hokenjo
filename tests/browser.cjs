@@ -49,11 +49,35 @@ await standard();
 await page.selectOption("#booth-shop", { index: 2 });
 await standard();
 
+// 調理場：サンプルの1か所に加えてもう1か所追加し、部品を置き、名前を変え、削除して元に戻す
+const kitchenCount = () => page.$$eval("#kitchen-select option", (o) => o.length);
+const k0 = await kitchenCount();
+await page.click("#btn-kitchen-add");
+await page.fill("#ui-dialog-input", "テスト加工所");
+await page.click('.ui-dialog button[value="ok"]');
+const waitCount = (n, msg) => page.waitForFunction((n) => document.querySelectorAll("#kitchen-select option").length === n, n, { timeout: 3000 }).catch(() => errors.push(msg));
+await waitCount(k0 + 1, "調理場を追加できない");
+await page.click('#kitchen-editor .map-palette >> text=回転釜');
+await page.click('#kitchen-editor .map-palette >> text=洗い場・シンク');
+const kl = await page.$$eval("#kitchen-editor .item text", (els) => els.map((e) => e.textContent));
+if (!kl.includes("回転釜") || !kl.includes("洗い場・シンク")) errors.push("調理場の部品が置けない: " + kl);
+await page.click("#btn-kitchen-rename");
+await page.fill("#ui-dialog-input", "テスト加工所2");
+await page.click('.ui-dialog button[value="ok"]');
+await page.waitForFunction(() => { const s = document.querySelector("#kitchen-select"); return s.options[s.selectedIndex].textContent === "2. テスト加工所2"; }, null, { timeout: 3000 })
+  .catch(async () => errors.push("調理場の名前・作成済み表示: " + (await page.$eval("#kitchen-select", (s) => s.options[s.selectedIndex].textContent))));
+// いったんPDFに2か所入ることを確かめたいので、削除はPDFの後
 // PDFを保存
 const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#btn-download")]);
 const pdfPath = path.join(OUT, "app.pdf");
 await dl.saveAs(pdfPath);
 console.log("pdf bytes", fs.statSync(pdfPath).size);
+const pages = (await require("pdf-lib").PDFDocument.load(fs.readFileSync(pdfPath))).getPageCount();
+// 届1+出店者2 + 平面図1 + ブース図1 + 調理場2 + 確認事項1 + 名簿1
+if (pages !== 9) errors.push("PDFのページ数が想定と違う: " + pages);
+await page.click("#btn-kitchen-del");
+await page.click('.ui-dialog button[value="ok"]');
+await waitCount(k0, "調理場を削除できない");
 
 await page.locator("#maps").scrollIntoViewIfNeeded();
 await page.screenshot({ path: path.join(OUT, "maps.png") });

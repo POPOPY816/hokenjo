@@ -300,7 +300,8 @@
   async function addMaps(out, data, images, W) {
     const venue = images && images.venue;
     const booths = ((images && images.booths) || []).filter((b) => b.png);
-    if (!venue && !booths.length) return;
+    const kitchens = ((images && images.kitchens) || []).filter((k) => k.png);
+    if (!venue && !booths.length && !kitchens.length) return;
     const ev = data.event || {};
     const [PW, PH] = [841.89, 595.28];
     const m = 36;
@@ -326,6 +327,12 @@
         p.drawRectangle({ x, y: m, width: cw, height: PH - 78 - m, borderColor: W.rgb(0.6, 0.6, 0.6), borderWidth: 0.5 });
         await draw(p, b.png, [x + 4, 82, x + cw - 4, PH - m - 4]);
       }
+    }
+    for (const k of kitchens) {
+      const p = out.addPage([PW, PH]);
+      W.put(p, [m, 24, PW - m, 46], "調理場（下処理施設）の配置図", { size: 14, valign: "top" });
+      W.put(p, [m, 50, PW - m, 68], `施設名：${str(k.label)}`, { size: 11, valign: "top" });
+      await draw(p, k.png, [m, 76, PW - m, PH - m]);
     }
   }
 
